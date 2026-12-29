@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { ZodSchema } from 'zod';
 
 import { ApiError } from '../utils/ApiError';
+import { flattenZodError } from '../utils/zodValidation';
 
 export interface ValidationSchemas {
   body?: ZodSchema;
@@ -15,7 +16,7 @@ export function validateRequest(schemas: ValidationSchemas) {
       if (schemas.body) {
         const result = schemas.body.safeParse(req.body);
         if (!result.success) {
-          throw ApiError.validation(result.error.flatten());
+          throw ApiError.validation(flattenZodError(result.error, req.body));
         }
         req.body = result.data;
       }
@@ -23,7 +24,7 @@ export function validateRequest(schemas: ValidationSchemas) {
       if (schemas.query) {
         const result = schemas.query.safeParse(req.query);
         if (!result.success) {
-          throw ApiError.validation(result.error.flatten());
+          throw ApiError.validation(flattenZodError(result.error, req.query));
         }
         // Express 5 exposes req.query as a getter; assign defensively.
         Object.defineProperty(req, 'query', {
@@ -37,7 +38,7 @@ export function validateRequest(schemas: ValidationSchemas) {
       if (schemas.params) {
         const result = schemas.params.safeParse(req.params);
         if (!result.success) {
-          throw ApiError.validation(result.error.flatten());
+          throw ApiError.validation(flattenZodError(result.error, req.params));
         }
         req.params = result.data as typeof req.params;
       }

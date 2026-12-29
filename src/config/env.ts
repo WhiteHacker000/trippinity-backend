@@ -1,5 +1,6 @@
 import { config as loadEnvFile } from 'dotenv';
 import { z } from 'zod';
+import { formatZodIssue } from '../utils/zodValidation';
 
 loadEnvFile();
 
@@ -21,7 +22,14 @@ const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
   const issues = parsed.error.issues
-    .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
+    .map((issue) => {
+      let input: unknown = process.env;
+      for (const segment of issue.path) {
+        if (input === null || input === undefined) break;
+        input = (input as Record<PropertyKey, unknown>)[segment];
+      }
+      return `  - ${issue.path.join('.') || '(root)'}: ${formatZodIssue(issue, input)}`;
+    })
     .join('\n');
   // eslint-disable-next-line no-console
   console.error(`Invalid environment configuration:\n${issues}`);

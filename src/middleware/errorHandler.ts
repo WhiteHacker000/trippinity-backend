@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
 import { ApiError } from '../utils/ApiError';
+import { flattenZodError } from '../utils/zodValidation';
 
 export function errorHandler(
   err: unknown,
@@ -16,7 +17,7 @@ export function errorHandler(
   if (err instanceof ApiError) {
     apiError = err;
   } else if (err instanceof ZodError) {
-    apiError = ApiError.validation(err.flatten());
+    apiError = ApiError.validation(flattenZodError(err));
   } else {
     apiError = ApiError.internal();
   }

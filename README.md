@@ -30,7 +30,7 @@ server-side.
 
 ## Tech stack
 
-- Node.js (>= 20)
+- Node.js (`^20.19.0 || ^22.12.0 || >=24.0.0`)
 - Express 4
 - TypeScript
 - Zod (environment + request validation)
@@ -41,7 +41,7 @@ server-side.
 
 ## Required software
 
-- Node.js 20+ and npm 10+ (developed against Node 26 / npm 12)
+- Node.js `^20.19.0 || ^22.12.0 || >=24.0.0` and npm 10+ (developed against Node 26 / npm 12)
 - Git
 
 ## Installation
