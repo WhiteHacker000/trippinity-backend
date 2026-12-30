@@ -19,6 +19,7 @@ export const envSchema = z.object({
     ),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   SUPABASE_URL: z.string().url().default('http://127.0.0.1:54321'),
+  SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   SUPABASE_JWKS_URL: z
     .string()
     .url()
@@ -26,22 +27,24 @@ export const envSchema = z.object({
   SUPABASE_JWT_ISSUER: z.string().url().default('http://127.0.0.1:54321/auth/v1'),
   SUPABASE_JWT_AUDIENCE: z.string().min(1).default('authenticated'),
 }).superRefine((value, ctx) => {
-  const jwksUrl = new URL(value.SUPABASE_JWKS_URL);
-  const hostname = jwksUrl.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  const ipVersion = isIP(hostname);
-  const isLoopback =
-    hostname === 'localhost' ||
-    (ipVersion === 4 && hostname.startsWith('127.')) ||
-    (ipVersion === 6 && hostname === '::1');
-  const isLocalDevelopmentHttp =
-    value.NODE_ENV !== 'production' && jwksUrl.protocol === 'http:' && isLoopback;
+  for (const key of ['SUPABASE_URL', 'SUPABASE_JWKS_URL'] as const) {
+    const url = new URL(value[key]);
+    const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    const ipVersion = isIP(hostname);
+    const isLoopback =
+      hostname === 'localhost' ||
+      (ipVersion === 4 && hostname.startsWith('127.')) ||
+      (ipVersion === 6 && hostname === '::1');
+    const isLocalDevelopmentHttp =
+      value.NODE_ENV !== 'production' && url.protocol === 'http:' && isLoopback;
 
-  if (jwksUrl.protocol !== 'https:' && !isLocalDevelopmentHttp) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['SUPABASE_JWKS_URL'],
-      message: 'SUPABASE_JWKS_URL must use HTTPS except for loopback development addresses',
-    });
+    if (url.protocol !== 'https:' && !isLocalDevelopmentHttp) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: `${key} must use HTTPS except for loopback development addresses`,
+      });
+    }
   }
 });
 
@@ -81,6 +84,7 @@ export const env = {
   FRONTEND_URL: raw.FRONTEND_URL,
   FRONTEND_ORIGINS: frontendOrigins,
   SUPABASE_URL: raw.SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY: raw.SUPABASE_PUBLISHABLE_KEY,
   SUPABASE_JWKS_URL: raw.SUPABASE_JWKS_URL,
   SUPABASE_JWT_ISSUER: raw.SUPABASE_JWT_ISSUER,
   SUPABASE_JWT_AUDIENCE: raw.SUPABASE_JWT_AUDIENCE,

@@ -17,15 +17,61 @@ describe('Supabase JWT environment validation', () => {
     expect(
       envSchema.safeParse({
         NODE_ENV: 'development',
+        SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
         SUPABASE_JWKS_URL: 'http://127.0.0.1:54321/auth/v1/.well-known/jwks.json',
       }).success,
     ).toBe(true);
+  });
+
+  it('permits loopback HTTP for the Supabase API URL in non-production', () => {
+    for (const url of ['http://localhost:54321', 'http://127.0.0.1:54321', 'http://[::1]:54321']) {
+      expect(
+        envSchema.safeParse({
+          NODE_ENV: 'development',
+          SUPABASE_URL: url,
+          SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
+        }).success,
+      ).toBe(true);
+    }
+  });
+
+  it('rejects remote HTTP Supabase API URLs outside production too', () => {
+    expect(
+      envSchema.safeParse({
+        NODE_ENV: 'development',
+        SUPABASE_URL: 'http://supabase.example',
+        SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('requires HTTPS for production Supabase API URLs', () => {
+    expect(
+      envSchema.safeParse({
+        NODE_ENV: 'production',
+        SUPABASE_URL: 'https://supabase.example',
+          SUPABASE_JWKS_URL: 'https://supabase.example/auth/v1/.well-known/jwks.json',
+        SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
+      }).success,
+    ).toBe(true);
+
+    for (const url of ['http://supabase.example', 'http://127.0.0.1:54321']) {
+      expect(
+        envSchema.safeParse({
+          NODE_ENV: 'production',
+          SUPABASE_URL: url,
+          SUPABASE_JWKS_URL: 'https://supabase.example/auth/v1/.well-known/jwks.json',
+          SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
+        }).success,
+      ).toBe(false);
+    }
   });
 
   it('rejects non-loopback HTTP in development', () => {
     expect(
       envSchema.safeParse({
         NODE_ENV: 'development',
+        SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
         SUPABASE_JWKS_URL: 'http://supabase.example/auth/v1/.well-known/jwks.json',
       }).success,
     ).toBe(false);
@@ -35,6 +81,8 @@ describe('Supabase JWT environment validation', () => {
     expect(
       envSchema.safeParse({
         NODE_ENV: 'production',
+        SUPABASE_URL: 'https://supabase.example',
+        SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
         SUPABASE_JWKS_URL: 'http://127.0.0.1:54321/auth/v1/.well-known/jwks.json',
       }).success,
     ).toBe(false);
@@ -44,6 +92,8 @@ describe('Supabase JWT environment validation', () => {
     expect(
       envSchema.safeParse({
         NODE_ENV: 'production',
+        SUPABASE_URL: 'https://supabase.example',
+        SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
         SUPABASE_JWKS_URL: 'https://supabase.example/auth/v1/.well-known/jwks.json',
       }).success,
     ).toBe(true);

@@ -11,6 +11,7 @@ export default defineConfig({
       FRONTEND_URL: 'http://localhost:8080',
       FRONTEND_URLS:
         'http://localhost:8080,http://localhost:5173,https://trippinity.vercel.app',
+      SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
       LOG_LEVEL: 'silent',
     },
   },
