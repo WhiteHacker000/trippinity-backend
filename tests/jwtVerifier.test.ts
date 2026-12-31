@@ -109,6 +109,8 @@ let publicJwk: JWK;
 let rotatedPublicJwk: JWK;
 let activeJwks: JWK[];
 let jwksStatus = 200;
+let jwksRedirectLocation: string | undefined;
+let jwksRequestCount = 0;
 
 beforeAll(async () => {
   const pair = await generateKeyPair('ES256');
@@ -127,8 +129,13 @@ beforeAll(async () => {
   activeJwks = [publicJwk];
 
   server = createServer((_req, res) => {
+    jwksRequestCount += 1;
     if (jwksStatus === -1) {
       res.socket?.destroy();
+      return;
+    }
+    if ([301, 302, 303, 307, 308].includes(jwksStatus)) {
+      res.writeHead(jwksStatus, { Location: jwksRedirectLocation }).end();
       return;
     }
     if (jwksStatus !== 200) {
@@ -347,6 +354,81 @@ describe('Supabase JWT verifier', () => {
       await expectAuthError(() => verify(), 'JWKS_UNAVAILABLE', 503);
     } finally {
       jwksStatus = 200;
+    }
+  });
+
+  it.each([301, 302, 303, 307, 308])(
+    'does not follow a JWKS HTTP %i redirect to another loopback port',
+    async (status) => {
+      let destinationRequests = 0;
+      const destination = createServer((_req, res) => {
+        destinationRequests += 1;
+        res.writeHead(200, { 'content-type': 'application/json' }).end(
+          JSON.stringify({ keys: activeJwks }),
+        );
+      });
+      await new Promise<void>((resolve, reject) => {
+        destination.once('error', reject);
+        destination.listen(0, '127.0.0.1', resolve);
+      });
+      const address = destination.address();
+      if (!address || typeof address === 'string') throw new Error('Redirect target failed to bind');
+
+      jwksStatus = status;
+      jwksRedirectLocation = `http://127.0.0.1:${address.port}/redirected-jwks`;
+      try {
+        await expectAuthError(() => verify(), 'JWKS_UNAVAILABLE', 503);
+        expect(destinationRequests).toBe(0);
+      } finally {
+        jwksStatus = 200;
+        jwksRedirectLocation = undefined;
+        await new Promise<void>((resolve, reject) => {
+          destination.close((error) => (error ? reject(error) : resolve()));
+        });
+      }
+    },
+  );
+
+  it('does not follow a JWKS redirect to a cross-origin HTTPS target', async () => {
+    let destinationConnections = 0;
+    const destination = createServer((_req, res) => {
+      destinationConnections += 1;
+      res.writeHead(204).end();
+    });
+    destination.on('connection', (socket) => socket.destroy());
+    await new Promise<void>((resolve, reject) => {
+      destination.once('error', reject);
+      destination.listen(0, '127.0.0.1', resolve);
+    });
+    const address = destination.address();
+    if (!address || typeof address === 'string') throw new Error('Redirect target failed to bind');
+
+    jwksStatus = 307;
+    jwksRedirectLocation = `https://127.0.0.1:${address.port}/redirected-jwks`;
+    try {
+      await expectAuthError(() => verify(), 'JWKS_UNAVAILABLE', 503);
+      expect(destinationConnections).toBe(0);
+    } finally {
+      jwksStatus = 200;
+      jwksRedirectLocation = undefined;
+      await new Promise<void>((resolve, reject) => {
+        destination.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  });
+
+  it('does not send an external HTTPS request for an external-host JWKS redirect', async () => {
+    const requestsBeforeRedirect = jwksRequestCount;
+    jwksStatus = 302;
+    jwksRedirectLocation = 'https://example.com/.well-known/redirected-jwks.json';
+    try {
+      await expectAuthError(() => verify(), 'JWKS_UNAVAILABLE', 503);
+      // jose's Node JWKS transport performs one request to the configured
+      // loopback URL and treats non-200 as an error; it never requests Location.
+      expect(jwksRequestCount - requestsBeforeRedirect).toBe(1);
+    } finally {
+      jwksStatus = 200;
+      jwksRedirectLocation = undefined;
     }
   });
 

@@ -78,6 +78,7 @@ describe('profile service', () => {
     expect(url.searchParams.get('user_id')).toBe(`eq.${userId}`);
     expect(url.searchParams.get('select')).toBe('user_id,account_type,onboarding_status');
     expect(init?.method).toBe('GET');
+    expect(init?.redirect).toBe('error');
     expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${accessToken}`);
     expect(new Headers(init?.headers).get('apikey')).toBe(publishableKey);
     expect(new Headers(init?.headers).get('apikey')).not.toContain('service_role');

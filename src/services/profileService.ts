@@ -82,6 +82,7 @@ export function createProfileService(config: ProfileServiceConfig) {
     try {
       response = await fetchProfile(profileUrl, {
         method: 'GET',
+        redirect: 'error',
         headers: {
           Accept: 'application/json',
           apikey: config.publishableKey,
