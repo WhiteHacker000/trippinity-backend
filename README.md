@@ -62,12 +62,35 @@ The process fails fast with a readable error if validation fails.
 | `NODE_ENV`      | no       | `development`                                                              | `development` \| `test` \| `production`              |
 | `PORT`          | no       | `5000`                                                                     | Port the HTTP server listens on                      |
 | `FRONTEND_URL`  | no       | `http://localhost:8080`                                                    | Primary allowed frontend origin                      |
-| `FRONTEND_URLS` | no       | `http://localhost:8080,http://localhost:5173,https://trippinity.vercel.app` | Comma-separated list of additional allowed origins   |
+| `FRONTEND_URLS` | no       | `http://localhost:8080,http://localhost:5173` outside production; empty in production | Comma-separated list of additional exact origins |
 | `LOG_LEVEL`     | no       | `info`                                                                     | `fatal` \| `error` \| `warn` \| `info` \| `debug` \| `trace` \| `silent` |
 
 Allowed CORS origins are the de-duplicated union of `FRONTEND_URL` and
-`FRONTEND_URLS`. No database credentials, Supabase service-role keys, or payment
-secrets are used in this phase. The real `.env` file is git-ignored.
+`FRONTEND_URLS`. In production, set `FRONTEND_URL` explicitly and use HTTPS for
+all configured frontend origins; no local or hosted frontend origins are added
+implicitly. CORS does not enable cookies or other credentialed browser requests.
+No database credentials, Supabase service-role keys, or payment secrets are
+used in this phase. The real `.env` file is git-ignored.
+
+## API abuse and request protections
+
+Every request receives a server-generated UUID in `X-Request-Id`; incoming
+`X-Request-Id` values are ignored. Request logs omit query strings and redact
+authorization, cookie, API-key, and token fields. The API has a 300-request per
+15-minute general process-local limit, with health checks and CORS preflights
+excluded. The authenticated `/api/v1/me` endpoint has an additional 60-request
+per 15-minute limit keyed by the verified JWT subject.
+
+The current limiter store is in memory and applies independently in each Node
+process. This is suitable only when a per-instance limit is acceptable. If the
+deployment runs multiple replicas and needs a coordinated quota, provide a
+shared implementation of the `RateLimitStore` interface before relying on a
+cluster-wide limit. Express proxy trust remains disabled; the API does not use
+client-supplied forwarded-IP headers for rate-limit identity.
+
+JSON request bodies are limited to 1 MB. URL-encoded bodies are limited to
+100 KB and 100 parameters. Node request/header deadlines are configured in the
+server, and shutdown closes connections after a bounded drain period.
 
 ## Scripts
 

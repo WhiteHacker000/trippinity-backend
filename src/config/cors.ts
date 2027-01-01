@@ -18,10 +18,10 @@ export const corsOptions: CorsOptions = {
       return;
     }
 
-    callback(new ApiError(403, 'CORS_NOT_ALLOWED', `Origin not allowed: ${origin}`));
+    callback(new ApiError(403, 'CORS_NOT_ALLOWED', 'Origin is not allowed'));
   },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  credentials: false,
+  methods: ['GET', 'HEAD', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   exposedHeaders: ['X-Request-Id'],
   optionsSuccessStatus: 204,

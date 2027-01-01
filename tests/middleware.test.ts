@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { errorHandler } from '../src/middleware/errorHandler';
 import { notFoundHandler } from '../src/middleware/notFound';
 import { validateRequest } from '../src/middleware/validateRequest';
+import { createApp } from '../src/app';
 import { ApiError } from '../src/utils/ApiError';
 import { flattenZodError, formatZodIssue } from '../src/utils/zodValidation';
 
@@ -103,7 +104,7 @@ describe('validateRequest middleware', () => {
 });
 
 describe('Zod validation message compatibility', () => {
-  it('preserves the existing messages for coerced numbers, integers, URLs, and enums', () => {
+  it('preserves existing validation wording without reflecting invalid enum values', () => {
     const invalidNumber = z.coerce.number().safeParse('not-a-number');
     const invalidInteger = z.coerce.number().int().safeParse(2.5);
     const invalidUrl = z.string().url().safeParse('not-a-url');
@@ -130,11 +131,10 @@ describe('Zod validation message compatibility', () => {
     if (!invalidEnum.success) {
       const expected = {
         formErrors: [],
-        fieldErrors: {
-          role: ["Invalid enum value. Expected 'traveller' | 'planner', received 'operator'"],
-        },
+        fieldErrors: { role: ['Invalid enum value'] },
       };
       expect(flattenZodError(invalidEnum.error, { role: 'operator' })).toEqual(expected);
+      expect(JSON.stringify(expected)).not.toContain('operator');
       expect(flattenZodError(invalidEnum.error)).toEqual(expected);
     }
   });
@@ -174,5 +174,45 @@ describe('centralized error handling', () => {
         error: expect.objectContaining({ code: 'NOT_FOUND' }),
       }),
     );
+  });
+
+  it('maps malformed JSON to a safe 400 response', async () => {
+    const res = await request(createApp())
+      .post('/api/health')
+      .set('Content-Type', 'application/json')
+      .send('{"password":"synthetic",');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      success: false,
+      error: { code: 'BAD_REQUEST', message: 'Request body is invalid' },
+    });
+    expect(JSON.stringify(res.body)).not.toContain('synthetic');
+  });
+
+  it('maps oversized JSON to a safe 413 response', async () => {
+    const res = await request(createApp())
+      .post('/api/health')
+      .set('Content-Type', 'application/json')
+      .send({ value: 'x'.repeat(1_050_000) });
+
+    expect(res.status).toBe(413);
+    expect(res.body).toEqual({
+      success: false,
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' },
+    });
+  });
+
+  it('bounds URL-encoded bodies and maps oversize errors safely', async () => {
+    const res = await request(createApp())
+      .post('/api/health')
+      .set('Content-Type', 'application/x-www-form-urlencoded')
+      .send(`value=${'x'.repeat(105_000)}`);
+
+    expect(res.status).toBe(413);
+    expect(res.body.error).toEqual({
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Request body is too large',
+    });
   });
 });

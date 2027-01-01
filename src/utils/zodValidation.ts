@@ -51,8 +51,9 @@ export function formatZodIssue(issue: ZodIssue, input?: unknown): string {
   }
 
   if (issue.code === 'invalid_value') {
-    const options = issue.values.map((value) => `'${String(value)}'`).join(' | ');
-    return `Invalid enum value. Expected ${options}, received '${String(input)}'`;
+    // Do not reflect attacker-controlled values (which may be credentials) in
+    // validation messages. The field path and generic failure remain useful.
+    return 'Invalid enum value';
   }
 
   return issue.message;

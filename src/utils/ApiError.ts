@@ -42,6 +42,10 @@ export class ApiError extends Error {
     return new ApiError(403, 'FORBIDDEN', message);
   }
 
+  static rateLimited(): ApiError {
+    return new ApiError(429, 'RATE_LIMIT_EXCEEDED', 'Too many requests');
+  }
+
   static notFound(message = 'Resource not found'): ApiError {
     return new ApiError(404, 'NOT_FOUND', message);
   }

@@ -49,8 +49,10 @@ describe('Supabase JWT environment validation', () => {
     expect(
       envSchema.safeParse({
         NODE_ENV: 'production',
+        FRONTEND_URL: 'https://frontend.example',
         SUPABASE_URL: 'https://supabase.example',
-          SUPABASE_JWKS_URL: 'https://supabase.example/auth/v1/.well-known/jwks.json',
+        SUPABASE_JWKS_URL: 'https://supabase.example/auth/v1/.well-known/jwks.json',
+        SUPABASE_JWT_ISSUER: 'https://supabase.example/auth/v1',
         SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
       }).success,
     ).toBe(true);
@@ -59,8 +61,10 @@ describe('Supabase JWT environment validation', () => {
       expect(
         envSchema.safeParse({
           NODE_ENV: 'production',
+          FRONTEND_URL: 'https://frontend.example',
           SUPABASE_URL: url,
           SUPABASE_JWKS_URL: 'https://supabase.example/auth/v1/.well-known/jwks.json',
+          SUPABASE_JWT_ISSUER: 'https://supabase.example/auth/v1',
           SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
         }).success,
       ).toBe(false);
@@ -81,9 +85,11 @@ describe('Supabase JWT environment validation', () => {
     expect(
       envSchema.safeParse({
         NODE_ENV: 'production',
+        FRONTEND_URL: 'https://frontend.example',
         SUPABASE_URL: 'https://supabase.example',
         SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
         SUPABASE_JWKS_URL: 'http://127.0.0.1:54321/auth/v1/.well-known/jwks.json',
+        SUPABASE_JWT_ISSUER: 'https://supabase.example/auth/v1',
       }).success,
     ).toBe(false);
   });
@@ -92,9 +98,11 @@ describe('Supabase JWT environment validation', () => {
     expect(
       envSchema.safeParse({
         NODE_ENV: 'production',
+        FRONTEND_URL: 'https://frontend.example',
         SUPABASE_URL: 'https://supabase.example',
         SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
         SUPABASE_JWKS_URL: 'https://supabase.example/auth/v1/.well-known/jwks.json',
+        SUPABASE_JWT_ISSUER: 'https://supabase.example/auth/v1',
       }).success,
     ).toBe(true);
   });

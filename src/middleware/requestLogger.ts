@@ -7,14 +7,22 @@ import { logger } from '../config/logger';
 
 export const requestLogger = pinoHttp({
   logger,
-  genReqId(req, _res) {
-    const incoming = req.headers['x-request-id'];
-    if (typeof incoming === 'string' && incoming.trim().length > 0) {
-      return incoming;
-    }
+  genReqId() {
     return randomUUID();
   },
   customProps: (req) => ({ requestId: req.id }),
+  serializers: {
+    req(req) {
+      return {
+        id: req.id,
+        method: req.method,
+        // Query strings can contain credentials and are omitted from logs.
+        url: req.url?.split('?', 1)[0],
+        remoteAddress: req.socket.remoteAddress,
+      };
+    },
+  },
+  wrapSerializers: false,
   // Bodies are never logged by default; pino-http logs method/url/status/time only.
   autoLogging: true,
 });

@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import { createApp } from './app';
 import { env } from './config/env';
 import { logger } from './config/logger';
+import { createShutdownHandler } from './utils/serverShutdown';
 
 const app = createApp();
 
@@ -13,40 +14,39 @@ const server: Server = app.listen(env.PORT, () => {
   );
 });
 
+// Explicitly bound header parsing and keep-alive lifetimes while retaining a
+// generous whole-request deadline for the current small JSON API.
+server.headersTimeout = 60_000;
+server.requestTimeout = 120_000;
+server.keepAliveTimeout = 5_000;
+
 server.on('error', (err) => {
   logger.fatal({ err }, 'Server failed to start');
   process.exit(1);
 });
 
-function shutdown(signal: string): void {
-  logger.info({ signal }, 'Shutting down server');
-  server.close((err) => {
-    if (err) {
-      logger.error({ err }, 'Error while closing server');
-      process.exit(1);
-      return;
-    }
-    logger.info('Server closed gracefully');
-    process.exit(0);
-  });
-
-  // Force exit if connections do not drain in time.
-  setTimeout(() => {
-    logger.error('Forced shutdown after timeout');
-    process.exit(1);
-  }, 10_000).unref();
-}
+const shutdown = createShutdownHandler(server, {
+  timeoutMs: 10_000,
+  exit: (code) => process.exit(code),
+  onStarted: (signal) => logger.info({ signal }, 'Shutting down server'),
+  onClosed: () => logger.info('Server closed gracefully'),
+  onTimedOut: () => logger.error('Forced shutdown after timeout'),
+  onError: (err) => logger.error({ errorType: err.name }, 'Error while closing server'),
+});
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
 process.on('uncaughtException', (err) => {
-  logger.fatal({ err }, 'Uncaught exception');
+  logger.fatal({ errorType: err.name }, 'Uncaught exception');
   process.exit(1);
 });
 
 process.on('unhandledRejection', (reason) => {
-  logger.fatal({ reason }, 'Unhandled promise rejection');
+  logger.fatal(
+    { errorType: reason instanceof Error ? reason.name : typeof reason },
+    'Unhandled promise rejection',
+  );
   process.exit(1);
 });
 

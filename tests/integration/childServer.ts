@@ -8,7 +8,7 @@ if (process.env.TRIPPINITY_INTEGRATION_TESTS !== '1') {
 // their Supabase clients to environment values.
 async function start(): Promise<void> {
   buildChildEnvironment(process.env);
-  const { createApp } = await import('../../src/app');
+  const { createApp } = await import('../../src/app.js');
   const server = createApp().listen(0, '127.0.0.1', () => {
     const address = server.address();
     if (!address || typeof address === 'string') {

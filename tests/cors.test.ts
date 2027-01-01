@@ -14,7 +14,7 @@ describe('CORS policy', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['access-control-allow-origin']).toBe(allowedOrigin);
-    expect(res.headers['access-control-allow-credentials']).toBe('true');
+    expect(res.headers['access-control-allow-credentials']).toBeUndefined();
   });
 
   it('rejects unknown browser origins', async () => {
@@ -26,9 +26,13 @@ describe('CORS policy', () => {
     expect(res.body).toEqual(
       expect.objectContaining({
         success: false,
-        error: expect.objectContaining({ code: 'CORS_NOT_ALLOWED' }),
+        error: expect.objectContaining({
+          code: 'CORS_NOT_ALLOWED',
+          message: 'Origin is not allowed',
+        }),
       }),
     );
+    expect(JSON.stringify(res.body)).not.toContain('evil.example.com');
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 
